@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 소환사 ====================
+model Summoner {
+  id           String   @id @default(cuid())
+  puuid        String   @unique
+  gameName     String
+  tagLine      String
+  summonerId   String?
+  accountId    String?
+  profileIconId Int?
+  revisionDate  BigInt?
+  summonerLevel Int?
+  region       String   // kr, na1, euw1, etc.
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  rankEntries  RankEntry[]
+  matchParticipations MatchParticipant[]
+
+  @@unique([gameName, tagLine, region])
+  @@index([puuid])
+  @@index([gameName, tagLine])
+}
+
+// ==================== 랭크 ====================
+model RankEntry {
+  id           String   @id @default(cuid())
+  summonerId   String
+  summoner     Summoner @relation(fields: [summonerId], references: [id], onDelete: Cascade)
+
+  queueType    String   // RANKED_SOLO_5x5, RANKED_FLEX_SR
+  tier         String   // IRON, BRONZE, SILVER, GOLD, PLATINUM, EMERALD, DIAMOND, MASTER, GRANDMASTER, CHALLENGER
+  rank         String   // I, II, III, IV
+  leaguePoints Int
+  wins         Int
+  losses       Int
+  veteran      Boolean  @default(false)
+  inactive     Boolean  @default(false)
+  freshBlood   Boolean  @default(false)
+  hotStreak    Boolean  @default(false)
+
+  updatedAt    DateTime @updatedAt
+
+  @@unique([summonerId, queueType])
+}
+
+// ==================== 매치 ====================
+model Match {
+  id              String   @id // matchId from Riot API (e.g., KR_7123456789)
+  region          String
+  gameId          BigInt
+  queueId         Int
+  gameMode        String
+  gameType        String
+  gameVersion     String
+  gameDuration    Int      // seconds
+  gameStartTimestamp BigInt
+  gameEndTimestamp   BigInt?
+
+  createdAt       DateTime @default(now())
+
+  participants    MatchParticipant[]
+
+  @@index([region])
+}
+
+// ==================== 매치 참가자 ====================
+model MatchParticipant {
+  id              String   @id @default(cuid())
+  matchId         String
+  match           Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  summonerId      String?
+  summoner        Summoner? @relation(fields: [summonerId], references: [id])
+  puuid           String
+  gameName        String
+  tagLine         String
+
+  // 챔피언
+  championId      Int
+  championName    String
+  championLevel   Int
+
+  // 포지션
+  teamId          Int
+  teamPosition    String   // TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY
+  individualPosition String?
+
+  // 결과
+  win             Boolean
+  gameEndedInEarlySurrender Boolean @default(false)
+  gameEndedInSurrender      Boolean @default(false)
+
+  // KDA
+  kills           Int
+  deaths          Int
+  assists         Int
+  kda             Float?
+  killParticipation Float?
+  teamKills       Int     @default(0)
+
+  // CS
+  totalMinionsKilled     Int
+  neutralMinionsKilled   Int
+  totalCS                Int
+  csPerMinute            Float?
+
+  // 딜량
+  totalDamageDealtToChampions BigInt
+  totalDamageTaken            BigInt
+  magicDamageDealtToChampions BigInt
+  physicalDamageDealtToChampions BigInt
+
+  // 골드
+  goldEarned      Int
+  goldSpent       Int
+
+  // 시야
+  visionScore     Int
+  wardsPlaced     Int
+  wardsKilled     Int
+  detectorWardsPlaced Int @default(0)
+
+  // 아이템 (0~6)
+  item0           Int
+  item1           Int
+  item2           Int
+  item3           Int
+  item4           Int
+  item5           Int
+  item6           Int  // 장화 슬롯
+
+  // 룬
+  perkPrimaryStyle    Int?
+  perkSubStyle        Int?
+  perkKeystone        Int?
+
+  // 소환사 주문
+  summoner1Id     Int
+  summoner2Id     Int
+
+  // 레벨/XP
+  champExperience Int
+  levelUpTime     Int?
+
+  // 오브젝트
+  dragonKills     Int     @default(0)
+  baronKills      Int     @default(0)
+  inhibitorKills  Int     @default(0)
+  turretKills     Int     @default(0)
+
+  createdAt       DateTime @default(now())
+
+  @@index([matchId])
+  @@index([puuid])
+  @@index([summonerId])
+}
+
+// ==================== 챔피언 통계 (집계) ====================
+model ChampionStat {
+  id              String   @id @default(cuid())
+  puuid           String
+  region          String
+  queueType       String   // RANKED_SOLO_5x5, RANKED_FLEX_SR, NORMAL, ALL
+  season          String   // e.g., "2025"
+
+  championId      Int
+  championName    String
+
+  games           Int      @default(0)
+  wins            Int      @default(0)
+  kills           Int      @default(0)
+  deaths          Int      @default(0)
+  assists         Int      @default(0)
+  cs              Int      @default(0)
+  gold            Int      @default(0)
+
+  updatedAt       DateTime @updatedAt
+
+  @@unique([puuid, region, queueType, season, championId])
+  @@index([puuid, region])
+}
+
+// ==================== 리플레이 파일 ====================
+model Replay {
+  id              String   @id @default(cuid())
+  matchId         String
+  uploader        String?  // puuid or anonymous
+
+  fileName        String
+  fileSize        BigInt
+  storageKey      String   // R2 object key
+  storageUrl      String?  // public URL if available
+
+  status          ReplayStatus @default(UPLOADED)
+  analysisId      String?  // Phase 2: AI analysis result
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([matchId])
+  @@index([uploader])
+}
+
+enum ReplayStatus {
+  UPLOADED
+  PROCESSING
+  ANALYZED
+  FAILED
+}
+
+// ==================== 유저 (NextAuth) ====================
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  puuid         String?   // 연결된 Riot 계정
+  region        String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  subscriptions Subscription[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ==================== 구독 (Phase 2) ====================
+model Subscription {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  plan        String   // FREE, BASIC, PRO
+  status      String   // ACTIVE, CANCELLED, EXPIRED
+  credits     Int      @default(0)
+
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}

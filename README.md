@@ -1,114 +1,60 @@
-# 롤 정글 AI 코칭 서비스 (MVP)
+# LOL코치AI - 롤 전적검색 & AI 코칭 플랫폼
 
-리그 오브 레전드 매치 데이터를 분석해서 정글러에게 타임라인별 코칭 피드백을 제공하는 서비스입니다.
+롤 전적검색부터 AI 리플레이 분석까지 제공하는 LoL 분석 플랫폼
 
-## 기능
+## 개발 로드맵
 
-- Riot API를 통한 매치 타임라인 데이터 조회
-- 정글러의 주요 판단 포인트 자동 분석
-  - 초반 루트 효율성 (0~3분)
-  - 갱킹 타이밍 및 성공률 (3~5분)
-  - 오브젝트 컨트롤 (드래곤, 전령, 바론)
-  - 데스 분석 및 원인 파악
-  - 시야 관리 효율성
-- Claude AI를 활용한 자연어 코칭 피드백 생성
+- **Phase 1 (현재)**: 전적검색 MVP — 소환사 검색, 전적, 랭크, 챔피언 통계, 멀티서치, 리플레이 업로드
+- **Phase 2**: AI 코칭 — 리플레이 분석, 갈등 판별, 결제
+- **Phase 3**: 커뮤니티 — 게시판, 공유, 투표
 
-## 설치
+## 기술 스택
+
+- **Frontend**: Next.js 15 (App Router), Tailwind CSS, TanStack Query, Zustand
+- **Backend**: Next.js API Routes, Prisma ORM, PostgreSQL (Neon/Supabase)
+- **Cache**: Redis (Upstash)
+- **Storage**: Cloudflare R2 (Phase 2)
+- **AI**: Gemini 2.0 Flash / Claude API (Phase 2)
+- **API**: Riot Games API v5, Data Dragon
+
+## 시작하기
+
+### 1. 환경 설정
 
 ```bash
-# 의존성 설치
-pip install -r requirements.txt
-
-# 환경 변수 설정
 cp .env.example .env
-# .env 파일을 열어 API 키 입력
+# .env 파일에 API 키 입력
 ```
 
-## API 키 발급
-
-1. **Riot API 키**: https://developer.riotgames.com
-   - 개발자 포탈에서 무료 개발 키 발급 가능
-
-2. **Claude API 키**: https://console.anthropic.com
-   - LLM 코칭 피드백 기능 사용 시 필요
-
-## 사용법
+### 2. 의존성 설치
 
 ```bash
-# 특정 플레이어의 최근 정글 게임 분석
-python -m src.main analyze "게임이름" "태그"
-
-# 예시: 한국 서버 플레이어
-python -m src.main analyze "Hide on bush" "KR1"
-
-# LLM 없이 기본 분석만 (API 키 없이 사용 가능)
-python -m src.main analyze "Hide on bush" "KR1" --no-llm
-
-# 최근 매치 목록 보기
-python -m src.main list "Hide on bush" "KR1"
-
-# 랭크 게임만 검색
-python -m src.main analyze "Hide on bush" "KR1" --ranked
-
-# 다른 서버 사용
-python -m src.main analyze "Summoner" "NA1" --platform na1
+npm install
 ```
 
-## 분석 항목
+### 3. DB 설정
 
-| 타이밍 | 분석 내용 |
-|--------|-----------|
-| 초반 루트 (0~3분) | 정글 CS 효율, 동선 최적화 |
-| 첫 갱킹 (3~5분) | 갱킹 성공/실패, 라인 선택 |
-| 5분 | 전령 vs 드래곤 선택 |
-| 오브젝트 스폰 | 포지셔닝, 시야 장악 여부 |
-| 데스 발생 시 | 사망 위치, 시야 상태 분석 |
-
-## 프로젝트 구조
-
-```
-LOLcoachingAI/
-├── src/
-│   ├── __init__.py
-│   ├── main.py              # CLI 인터페이스
-│   ├── riot_api.py          # Riot API 클라이언트
-│   ├── timeline_parser.py   # 타임라인 데이터 파서
-│   ├── jungle_analyzer.py   # 정글러 분석 로직
-│   └── coach.py             # LLM 코칭 피드백 생성
-├── requirements.txt
-├── .env.example
-└── README.md
+```bash
+npm run db:push      # DB 스키마 동기화
+npm run db:generate  # Prisma Client 생성
 ```
 
-## 지원 서버
+### 4. 개발 서버 실행
 
-- `kr` - 한국 (기본)
-- `na1` - 북미
-- `euw1` - 유럽 서부
-- `eun1` - 유럽 북동
-- `jp1` - 일본
-
-## 출력 예시
-
+```bash
+npm run dev
 ```
-🎮 롤 정글 AI 코칭 서비스
-============================================================
 
-📝 코칭 리포트
-============================================================
+## 환경 변수
 
-## 🎮 게임 요약
-리신으로 28분 경기를 승리했습니다. KDA는 8/3/12입니다.
+| 변수 | 설명 | 필수 |
+|------|------|------|
+| `RIOT_API_KEY` | Riot Games API Key | ✅ |
+| `DATABASE_URL` | PostgreSQL 연결 URL | ✅ |
+| `UPSTASH_REDIS_REST_URL` | Upstash Redis URL | 권장 |
+| `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis Token | 권장 |
+| `NEXTAUTH_SECRET` | NextAuth 비밀키 | Phase 2 |
 
-## ✅ 잘한 점
-- 3:30에 미드 갱킹 성공으로 초반 주도권 확보
-- 드래곤 2개 확보로 오브젝트 컨트롤 우수
+## 면책 조항
 
-## ⚠️ 개선이 필요한 점
-- [7:23] 상단 강에서 사망 - 시야 없이 진입하여 위험
-- [15:00] 시야 장악 부족 - 제어 와드 1개만 사용
-
-## 💡 다음 게임 팁
-1. 적 정글러 위치 확인 후 갱킹 진입하기
-2. 리콜 시 제어 와드 꾸준히 구매하기
-```
+LOL코치AI는 Riot Games와 공식적으로 제휴된 서비스가 아닙니다.
